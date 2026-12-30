@@ -1,0 +1,50 @@
+# OpenWRT-CI 维护指南（LLM 先读）
+
+本仓库是固件编译与发布配置，不是 OpenWrt 源码树。默认目标是 Super Gateway S20P（MT7986A / Filogic，带 Wi-Fi）。同步上游时保留本仓库定制；除非用户另有要求，不改变设备范围、默认主题或插件，不触发其他平台编译。
+
+## 三个仓库，别操作错目标
+
+| 角色 | 仓库与分支 | 用途 |
+| --- | --- | --- |
+| 本仓库 `origin` | `zaoanshijie/OpenWRT-CI:main` | 推送、运行 Actions、查看 Releases |
+| CI 上游 `upstream` | `VIKINGYFY/OpenWRT-CI:main` | 合并工作流、脚本、基础配置，不向它推送 |
+| 固件源码 | `VIKINGYFY/immortalwrt:owrt` | `WRT-CORE.yml` 在构建时浅克隆分支头，不合入本仓库 |
+
+本地 `main` 可能跟踪 `upstream/main`，GitHub CLI 也可能默认指向上游。显式写 `origin HEAD:main` 和 `-R zaoanshijie/OpenWRT-CI`。CI 提交号不等于固件源码版本；排查回归要看该次运行实际拉取的源码、feeds 和主题版本。
+
+## 必须保留的行为
+
+- **S20P**：`.github/workflows/MTK-ALL.yml` 只选 `MEDIATEK-WIFI-YES`，传入 `WRT_DEVICE: supergateway_s20p`。`Config/MEDIATEK-WIFI-YES.txt` 须保留 `CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20p=y`。`WRT-CORE.yml` 在打包时过滤其他设备并切换发布说明；这是单设备发布，不代表编译阶段只构建一台设备。
+- **x86_64**：`X86-ALL.yml` 仅手动触发，使用 `Config/X86.txt`，不传设备过滤，保留 img.gz、vmdk、rootfs 等产物。不要全局写死 S20P。两个目标都不新增 Docker 变体。
+- **触发与通知**：`Auto-Clean` 完成后仅 MTK 自动构建。AIROHA、QCA、QCB、OWRT 保持手动。时间以 YAML 的 UTC cron 为准，不以 README 或旧注释为准。手动编译直接运行 MTK，不要运行会清理历史发布的 Auto-Clean。`Notify.yml` 对监听的工作流失败开或更新 Issue、成功关闭；当前不含 X86。可选 `NOTIFY_WEBHOOK` 只存 Secrets。
+- **构建环境**：保留 CI runner 释放磁盘空间的步骤，保留 Go 工具链。保留发布上传重试和 SHA-256 核验。不要在开发机执行 runner 清理命令。
+- **主题**：默认 `vantage`，`Scripts/Packages.sh` 从 `anothaDev/luci-theme-vantage:main` 拉取，`Scripts/Settings.sh` 设置默认主题。上游主题修复可直接同步，交付时说明可见影响。不要自行恢复 `Scripts/Handles.sh` 中已移除的进度条字体覆盖。替换默认主题须先确认。
+- **本地文件**：保持 `.workbuddy/` 被忽略，不提交工作记录、凭据或构建缓存。
+
+## 自定义软件包与启动顺序
+
+`Config/GENERAL.txt` 在上游基础上追加以下配置，不能只保留 LuCI 页面而漏掉服务。下列包对应 `CONFIG_PACKAGE_<包名>=y`，另有一个独立 SSL 开关。
+
+| 用途 | 要保留的配置 |
+| --- | --- |
+| 转发 | `socat` 和 `CONFIG_SOCAT_SSL=y` |
+| 组网 | `tailscale`、`luci-app-tailscale-community` |
+| 动态 DNS | `ddns-go`、`luci-app-ddns-go` |
+| Python | `python3`、`python3-cryptodome`、`python3-paho-mqtt`、`python3-typing-extensions` |
+| Go/Python 命名时区 | `zoneinfo-core`、`zoneinfo-asia` |
+
+`WRT-CORE.yml` 必须在 feeds 就绪后、构建前调用 `.github/scripts/prepare-tailscale-start.sh`。它修改 `feeds/packages/net/tailscale/files/tailscale.init` 为 `START=99`，由装包过程生成 `S99tailscale`，晚于网络启动。已为 99 时跳过，路径或校验失败必须中止；不要静默绕过。
+
+## 同步与验收清单
+
+1. 检查 `git status -sb`、`git remote -v`，获取 `origin main` 和 `upstream main`。先处理未提交文件和远端新增提交，不覆盖用户工作。记录旧 HEAD、旧合并基点并建备份分支。
+2. 合并 `upstream/main`，重点检查 `WRT-CORE.yml`、`Config/GENERAL.txt`、`Scripts/`。用 `git diff upstream/main HEAD` 对照旧基点到旧 HEAD 的定制差异。历史参考：`c4cd7d0..b37d3bd` 是最初定制，`24faa09` 是合并示例，不是固定版本。
+3. 检查 `git diff --check`、工作流 YAML 和 `bash -n`。核对 S20P 过滤只在参数非空时执行、插件和 Tailscale 校验仍在、自动触发范围未扩大。推送前确认目标为本仓库，不强推。
+4. 先检查同一提交是否已有运行。用户要求正式编译时使用以下命令；`TEST=true` 只输出配置，不能当成固件。
+
+```sh
+gh run list -R zaoanshijie/OpenWRT-CI -w MTK-ALL.yml --commit "$(git rev-parse HEAD)"
+gh workflow run MTK-ALL.yml -R zaoanshijie/OpenWRT-CI --ref main -f TEST=false
+```
+
+5. 记录运行 ID 和 `headSha`。检查构建日志中的 `START=99`，核对最终配置或包清单；只看配置片段不能证明包已装入。确认运行成功、对应 Release 已发布、S20P 固件非空且无其他机型镜像，核实摘要后再交付。不要把排队、启动、Notify 成功或旧版 Release 当成新固件成功。
