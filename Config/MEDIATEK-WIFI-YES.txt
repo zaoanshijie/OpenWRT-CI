@@ -1,6 +1,11 @@
 #设备平台
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
+CONFIG_PACKAGE_socatd=y
+# CONFIG_PACKAGE_ethtool is not set
+CONFIG_PACKAGE_ethtool-full=y
+CONFIG_PACKAGE_ss=y
+CONFIG_PACKAGE_tcpdump=y
 #设备列表
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_abt_asr3000=y
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_airpi_ap3000m=y

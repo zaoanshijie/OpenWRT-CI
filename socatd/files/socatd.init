@@ -1,0 +1,75 @@
+#!/bin/sh /etc/rc.common
+# socatd - socat 端口转发管理服务（procd 启动脚本）
+#
+# 配置：/etc/config/socatd
+# 数据：<workdir>/rules.json、config.json、token（默认 workdir=/etc/socatd）
+# 日志：<workdir>/logs/socatd.log（符号链接到 /var/log/socatd，位于 tmpfs）
+
+START=95
+STOP=10
+USE_PROCD=1
+
+PROG=/usr/bin/socatd
+
+socatd_prepare() {
+	local workdir="$1"
+	mkdir -p "$workdir"
+
+	# 日志目录指向 tmpfs，避免日志反复写 flash
+	if [ ! -L "$workdir/logs" ]; then
+		rm -rf "$workdir/logs"
+		mkdir -p /var/log/socatd
+		ln -sf /var/log/socatd "$workdir/logs"
+	else
+		mkdir -p /var/log/socatd
+	fi
+
+	# 首次启动补齐 config.json / token
+	[ -f "$workdir/config.json" ] || "$PROG" --work-dir "$workdir" --init >/dev/null 2>&1
+}
+
+start_service() {
+	local enabled listen port workdir socat_path threads log_level
+
+	config_load socatd
+	config_get_bool enabled main enabled 1
+	[ "$enabled" = "1" ] || { logger -t socatd "已在 /etc/config/socatd 中禁用"; return 0; }
+
+	config_get listen     main listen     "0.0.0.0"
+	config_get port       main port       "57450"
+	config_get workdir    main workdir    "/etc/socatd"
+	config_get socat_path main socat_path "/usr/bin/socat"
+	config_get threads    main threads    "2"
+	config_get log_level  main log_level  "info"
+
+	socatd_prepare "$workdir"
+
+	procd_open_instance socatd
+	procd_set_param command "$PROG" \
+		--work-dir "$workdir" \
+		--listen "$listen" \
+		--port "$port" \
+		--socat-path "$socat_path" \
+		--threads "$threads" \
+		--log-level "$log_level"
+	procd_set_param respawn 3600 5 5
+	procd_set_param limits nofile="65535 65535"
+	procd_set_param file /etc/config/socatd
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+stop_service() {
+	# socatd 收到 SIGTERM 后会优雅停止所有 socat 子进程
+	:
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger "socatd"
+}

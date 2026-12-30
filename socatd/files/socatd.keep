@@ -1,0 +1,4 @@
+/etc/config/socatd
+/etc/socatd/config.json
+/etc/socatd/rules.json
+/etc/socatd/token

@@ -191,6 +191,15 @@ jobs:
           $GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh
           $GITHUB_WORKSPACE/.github/scripts/prepare-tailscale-start.sh
 
+      - name: Prepare socatd package
+        if: ${{ inputs.WRT_CONFIG == 'MEDIATEK-WIFI-YES' || inputs.WRT_CONFIG == 'X86' }}
+        working-directory: socatd
+        run: |
+          sha256sum -c sha256sums
+          dest="$GITHUB_WORKSPACE/wrt/package/socatd"
+          mkdir "$dest"
+          cp -r Makefile version.mk files "$dest/"
+
       - name: Custom Settings
         run: |
           cd ./wrt/
@@ -205,6 +214,17 @@ jobs:
           $GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
+
+      - name: Check socatd and diagnostic selections
+        if: ${{ inputs.WRT_CONFIG == 'MEDIATEK-WIFI-YES' || inputs.WRT_CONFIG == 'X86' }}
+        working-directory: wrt
+        run: |
+          for pkg in socatd socat libatomic libstdcpp libgcc ethtool-full ss tcpdump; do
+            grep -Fx "CONFIG_PACKAGE_${pkg}=y" .config || { echo "::error::Missing $pkg"; exit 1; }
+          done
+          if grep -Fxq 'CONFIG_PACKAGE_ethtool=y' .config; then
+            echo '::error::Conflicting ethtool variants'; exit 1
+          fi
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -221,6 +241,16 @@ jobs:
           mkdir -p $GITHUB_WORKSPACE/build-reports
           make -j$(nproc) BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/parallel.tsv" || \
             make -j1 V=s BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/serial.tsv"
+
+      - name: Verify socatd and diagnostic packages in image manifest
+        if: ${{ !inputs.WRT_TEST && (inputs.WRT_CONFIG == 'MEDIATEK-WIFI-YES' || inputs.WRT_CONFIG == 'X86') }}
+        working-directory: wrt
+        run: |
+          for pkg in socatd socat ethtool-full ss tcpdump; do
+            grep -hE "^${pkg} - " bin/targets/"$WRT_TARGET"/"$WRT_SUBTARGET"/*.manifest || {
+              echo "::error::No image manifest entry for $pkg"; exit 1
+            }
+          done
 
       - name: Collect Build Reports
         if: ${{ !inputs.WRT_TEST && always() }}

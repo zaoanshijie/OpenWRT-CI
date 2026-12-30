@@ -1,6 +1,11 @@
 #设备平台
 CONFIG_TARGET_x86=y
 CONFIG_TARGET_x86_64=y
+CONFIG_PACKAGE_socatd=y
+# CONFIG_PACKAGE_ethtool is not set
+CONFIG_PACKAGE_ethtool-full=y
+CONFIG_PACKAGE_ss=y
+CONFIG_PACKAGE_tcpdump=y
 #设备列表
 CONFIG_TARGET_ALL_PROFILES=y
 #WIFI驱动

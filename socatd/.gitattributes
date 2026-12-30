@@ -1,0 +1,5 @@
+files/*.bin binary
+files/socatd.* text eol=lf
+sha256sums text eol=lf
+*.mk text eol=lf
+Makefile text eol=lf

@@ -36,6 +36,12 @@
 
 `WRT-CORE.yml` 必须在 feeds 就绪后、构建前调用 `.github/scripts/prepare-tailscale-start.sh`。它修改 `feeds/packages/net/tailscale/files/tailscale.init` 为 `START=99`，由装包过程生成 `S99tailscale`，晚于网络启动。已为 99 时跳过，路径或校验失败必须中止；不要静默绕过。
 
+## socatd 与网络诊断
+
+- `Config/MEDIATEK-WIFI-YES.txt`、`Config/X86.txt` 同时选中 `socatd`、`ethtool-full`、`ss`、`tcpdump`。不要用精简版覆盖完整版。保留 GENERAL 中的 socat + SSL、iperf3、ip-full、htop。
+- 本地将同版本 SDK APK 分别放到 `socatd/mediatek-filogic/` 和 `socatd/x86-64/`，每目录仅一个，再从根目录执行 `python socatd/import_apks.py`。脚本只适用于当前 SDK 布局，导入前核实可信来源；版本升级需同步提升源码 PKG_RELEASE 或版本号。检查两端 ELF、启动配置与清单；只提交 `socatd/files/`、`version.mk`、`sha256sums` 等必要内容，原 APK 与日志不上传。二进制会随仓库和镜像公开。
+- CI 校验摘要后接入本地包 `socatd/Makefile`，按 BOARD-SUBTARGET 安装，依赖 libstdcpp、libatomic、libgcc、socat。服务由 procd S95 首启初始化，UCI 默认端口 57450，不新增 WAN 放行。不要把设备 Token 或规则提交到仓库。`/lib/upgrade/keep.d/socatd` 保留 UCI、config.json、rules.json、token，不含日志。旧版不含清单时先单独备份，升级前在设备上检查 `sysupgrade -l`。
+
 ## 同步与验收清单
 
 1. 检查 `git status -sb`、`git remote -v`，获取 `origin main` 和 `upstream main`。先处理未提交文件和远端新增提交，不覆盖用户工作。记录旧 HEAD、旧合并基点并建备份分支。

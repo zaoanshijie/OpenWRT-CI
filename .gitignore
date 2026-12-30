@@ -1,1 +1,3 @@
 .workbuddy/
+/socatd/*/*.apk
+/socatd/*/build.log
