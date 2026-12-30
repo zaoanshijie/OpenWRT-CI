@@ -2,6 +2,7 @@
 CONFIG_TARGET_mediatek=y
 CONFIG_TARGET_mediatek_filogic=y
 CONFIG_PACKAGE_socatd=y
+CONFIG_PACKAGE_remote-ctrl-server=y
 # CONFIG_PACKAGE_ethtool is not set
 CONFIG_PACKAGE_ethtool-full=y
 CONFIG_PACKAGE_ss=y

@@ -14,11 +14,14 @@ def check(ok, message):
         raise ValueError(message)
 
 
-def unpack(path, arch, machine):
+def read_blocks(path, arch, name, version):
     raw = path.read_bytes()
     check(raw.startswith(b'ADBd'), 'expected SDK deflate APK v3')
     data = zlib.decompress(raw[4:], -15)
     check(data.startswith(b'ADB.pckg'), 'not a package')
+    # SDK stores the name and version as consecutive short strings.
+    prefix = b''.join(bytes([len(v)]) + v.encode() for v in (name, version))
+    check(data[20:].startswith(prefix), 'internal package name/version mismatch')
     pos = 8
     blocks = []
     while pos < len(data):
@@ -31,6 +34,11 @@ def unpack(path, arch, machine):
             check(size > 12, 'empty data block')
             blocks.append(data[pos+12:pos+size])
         pos += (size + 7) & ~7
+    return blocks
+
+
+def unpack(path, arch, machine):
+    blocks = read_blocks(path, arch, 'socatd', path.stem[len('socatd-'):])
     # Only this known SDK layout; do not extract arbitrary paths from APK metadata.
     check(len(blocks) == 7, 'SDK layout changed, review before import')
     config, init, _, _, listing, keep, exe = blocks

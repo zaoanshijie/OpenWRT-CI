@@ -1,0 +1,31 @@
+#!/bin/sh /etc/rc.common
+# Remote Ctrl Server - procd init script
+START=90
+STOP=5
+USE_PROCD=1
+
+CONFIG=/etc/remote_ctrl/config.json
+
+start_service() {
+	[ -x /usr/bin/remote-ctrl-server ] || return 1
+	mkdir -p /etc/remote_ctrl
+
+	if [ ! -e "$CONFIG" ]; then
+		(
+			umask 077
+			secret="$(cat /proc/sys/kernel/random/uuid)$(cat /proc/sys/kernel/random/uuid)"
+			[ "${#secret}" -eq 72 ] || exit 1
+			tmp=$(mktemp "${CONFIG}.XXXXXX") || exit 1
+			trap 'rm -f "$tmp"' EXIT
+			printf '{"secret":"%s","group":"239.192.66.88","port":46688,"interface":"br-lan","http_port":8787,"bemfa":{"enabled":false}}\n' "$secret" > "$tmp" || exit 1
+			ln "$tmp" "$CONFIG" || exit 1
+		) || return 1
+	fi
+	[ -s "$CONFIG" ] && chmod 600 "$CONFIG" || return 1
+	procd_open_instance
+	procd_set_param command /usr/bin/remote-ctrl-server run --config "$CONFIG"
+	procd_set_param respawn 3600 5 0
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}

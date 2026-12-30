@@ -1,3 +1,7 @@
 .workbuddy/
-/socatd/*/*.apk
-/socatd/*/build.log
+/apk/**/*.apk
+/apk/**/build.log
+/apk/**/__pycache__/
+/apk/**/config.json
+/apk/**/machine-id
+/apk/**/token

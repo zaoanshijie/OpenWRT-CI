@@ -1,0 +1,5 @@
+# 固件升级（sysupgrade）时保留的文件清单
+# 由 apk 安装时放置到 /lib/upgrade/keep.d/remote-ctrl-server
+# OpenWrt 升级保留机制会按此清单把文件备份到 /tmp/sysupgrade，升级后还原
+/etc/remote_ctrl/config.json
+/etc/remote_ctrl/machine-id
