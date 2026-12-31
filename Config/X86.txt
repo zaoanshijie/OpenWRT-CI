@@ -3,6 +3,7 @@ CONFIG_TARGET_x86=y
 CONFIG_TARGET_x86_64=y
 CONFIG_PACKAGE_socatd=y
 CONFIG_PACKAGE_remote-ctrl-server=y
+CONFIG_PACKAGE_midea-bridge=y
 # CONFIG_PACKAGE_ethtool is not set
 CONFIG_PACKAGE_ethtool-full=y
 CONFIG_PACKAGE_ss=y

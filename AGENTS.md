@@ -38,6 +38,8 @@
 
 ## apk 本地软件包与网络诊断
 
+- 两平台内置 `apk/midea-bridge/`（纯 Python，S95）。更新执行 `python apk/midea-bridge/import_source.py D:/code/midea-bemfa-bridge`，仅取已提交 HEAD 的 bridge.py、midealan Python 文件和两份许可证；同日更新用 `--release 2` 等递增。示例及 init 由固件单独维护，更新前检查配置格式和依赖。Python ≥3.12，Paho MQTT ≥2。无配置不联网；首装在 `/etc/midea-bridge/` 将 `config.example.json` 复制为 `config.json`（0600），填写后 `/etc/init.d/midea-bridge restart`。keep.d 仅保留 config.json，旧固件先单独备份。切勿提交实际配置或密钥。
+
 - `apk/remote-ctrl/` 内置的是 `remote-ctrl-server`，不是 agent。两个架构分别放在 `mediatek-filogic/` 和 `x86-64/`，执行 `python apk/remote-ctrl/import_apks.py`。校验名称、版本和机器码，导入服务端 ELF 和 keep.d。服务 S90 首次启动生成独立密钥，配置 `/etc/remote_ctrl/config.json` 权限 0600，默认 br-lan、管理 API 127.0.0.1:8787、巴法云关闭；升级保留配置和 machine-id。已存在配置不覆盖，旧占位密钥须自行更换。禁止提交真实凭据、配置及设备 ID，不自动开放 WAN。
 
 - `Config/MEDIATEK-WIFI-YES.txt`、`Config/X86.txt` 同时选中 `socatd`、`ethtool-full`、`ss`、`tcpdump`。不要用精简版覆盖完整版。保留 GENERAL 中的 socat + SSL、iperf3、ip-full、htop。

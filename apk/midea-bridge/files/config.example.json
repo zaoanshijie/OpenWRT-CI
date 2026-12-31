@@ -1,0 +1,26 @@
+{
+  "bemfa": {
+    "host": "bemfa.com",
+    "port": 9501,
+    "client_id": "你的巴法云私钥",
+    "merge_window": 0.4
+  },
+  "devices": [
+    {
+      "name": "客厅空调",
+      "topic": "keting005",
+      "device_id": 1234567890,
+      "device_type": "0xAC",
+      "ip_address": "192.168.1.50",
+      "port": 6444,
+      "protocol": 3,
+      "model": "0000000000000000",
+      "subtype": 0,
+      "token": "",
+      "key": "",
+      "mac": null,
+      "serial_number": null,
+      "refresh_interval": 30
+    }
+  ]
+}
